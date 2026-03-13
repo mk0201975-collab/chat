@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zephyr Chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #ffffff12;
+    --accent: #7c5cfc;
+    --accent2: #fc5c7d;
+    --accent-glow: #7c5cfc44;
+    --text: #e8e8f0;
+    --text-muted: #6b6b80;
+    --me-bubble: linear-gradient(135deg, #7c5cfc, #a78bfa);
+    --them-bubble: #1e1e2e;
+    --online: #22d3a5;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 300px;
+    min-width: 300px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+  .sidebar::before {
+    content: '';
+    position: absolute;
+    top: -60px; left: -60px;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, var(--accent-glow), transparent 70%);
+    pointer-events: none;
+  }
+
+  .sidebar-header {
+    padding: 24px 20px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 22px;
+    background: linear-gradient(135deg, #7c5cfc, #fc5c7d);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.5px;
+    margin-bottom: 14px;
+  }
+  .search-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 9px 14px;
+    transition: border-color 0.2s;
+  }
+  .search-bar:focus-within { border-color: var(--accent); }
+  .search-bar svg { color: var(--text-muted); flex-shrink: 0; }
+  .search-bar input {
+    background: none; border: none; outline: none;
+    color: var(--text); font-family: inherit; font-size: 13px; width: 100%;
+  }
+  .search-bar input::placeholder { color: var(--text-muted); }
+
+  .section-label {
+    font-size: 10px; font-weight: 600; letter-spacing: 1.5px;
+    text-transform: uppercase; color: var(--text-muted);
+    padding: 16px 20px 8px;
+  }
+
+  .contact-list { flex: 1; overflow-y: auto; padding-bottom: 12px; }
+  .contact-list::-webkit-scrollbar { width: 3px; }
+  .contact-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .contact {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 20px; cursor: pointer;
+    transition: background 0.15s;
+    position: relative;
+  }
+  .contact:hover { background: var(--surface2); }
+  .contact.active { background: var(--surface2); }
+  .contact.active::before {
+    content: '';
+    position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+    width: 3px; height: 60%; background: var(--accent);
+    border-radius: 0 3px 3px 0;
+  }
+
+  .avatar {
+    width: 44px; height: 44px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px;
+    flex-shrink: 0; position: relative;
+  }
+  .avatar-status {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--online); border: 2px solid var(--surface);
+    position: absolute; bottom: -1px; right: -1px;
+  }
+  .avatar-status.away { background: #facc15; }
+  .avatar-status.offline { background: var(--text-muted); }
+
+  .contact-info { flex: 1; min-width: 0; }
+  .contact-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .contact-preview { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+
+  .contact-meta { text-align: right; flex-shrink: 0; }
+  .contact-time { font-size: 11px; color: var(--text-muted); }
+  .unread-badge {
+    background: var(--accent); color: #fff;
+    font-size: 10px; font-weight: 600;
+    width: 18px; height: 18px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: 4px; margin-left: auto;
+  }
+
+  .sidebar-footer {
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+  }
+  .my-avatar {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, #7c5cfc, #fc5c7d);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px;
+  }
+  .my-name { font-size: 13px; font-weight: 500; flex: 1; }
+  .my-status { font-size: 11px; color: var(--online); }
+  .icon-btn {
+    background: none; border: none; color: var(--text-muted);
+    cursor: pointer; padding: 6px; border-radius: 8px;
+    display: flex; transition: all 0.15s;
+  }
+  .icon-btn:hover { background: var(--surface2); color: var(--text); }
+
+  /* ── MAIN CHAT ── */
+  .chat-area {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden;
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 20% 80%, #7c5cfc08 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 20%, #fc5c7d06 0%, transparent 50%);
+  }
+
+  .chat-header {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 14px;
+    background: var(--surface);
+  }
+  .chat-header-info { flex: 1; }
+  .chat-header-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 16px; }
+  .chat-header-status { font-size: 12px; color: var(--online); display: flex; align-items: center; gap: 5px; }
+  .chat-header-status span { width: 6px; height: 6px; background: var(--online); border-radius: 50%; display: inline-block; animation: pulse 2s infinite; }
+  .header-actions { display: flex; gap: 4px; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .messages {
+    flex: 1; overflow-y: auto;
+    padding: 24px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .date-divider {
+    text-align: center; font-size: 11px; color: var(--text-muted);
+    letter-spacing: 0.5px; padding: 12px 0; position: relative;
+  }
+  .date-divider::before {
+    content: ''; position: absolute;
+    left: 0; top: 50%; width: 100%; height: 1px;
+    background: var(--border);
+  }
+  .date-divider span {
+    background: var(--bg); padding: 0 12px; position: relative; z-index: 1;
+  }
+
+  .msg-group { display: flex; flex-direction: column; gap: 2px; margin: 8px 0; }
+
+  .msg-row {
+    display: flex; align-items: flex-end; gap: 8px;
+    animation: slideIn 0.25s ease;
+  }
+  .msg-row.me { flex-direction: row-reverse; }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg-avatar {
+    width: 28px; height: 28px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; font-family: 'Syne', sans-serif;
+    flex-shrink: 0; margin-bottom: 2px;
+  }
+  .msg-row.me .msg-avatar { display: none; }
+
+  .bubble {
+    max-width: 65%; padding: 10px 14px;
+    border-radius: 18px; font-size: 14px; line-height: 1.5;
+    position: relative; word-break: break-word;
+  }
+  .me .bubble {
+    background: var(--me-bubble);
+    border-radius: 18px 18px 4px 18px;
+    color: #fff;
+  }
+  .them .bubble {
+    background: var(--them-bubble);
+    border-radius: 18px 18px 18px 4px;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .bubble-time {
+    font-size: 10px; margin-top: 3px;
+    color: rgba(255,255,255,0.5);
+    text-align: right;
+  }
+  .them .bubble-time { color: var(--text-muted); text-align: left; }
+
+  .typing-indicator {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 0;
+  }
+  .typing-dots {
+    background: var(--them-bubble); border: 1px solid var(--border);
+    border-radius: 18px 18px 18px 4px;
+    padding: 10px 16px; display: flex; gap: 4px; align-items: center;
+  }
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--text-muted); animation: bounce 1.2s infinite;
+  }
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-5px); }
+  }
+
+  /* ── INPUT ── */
+  .input-area {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .input-row {
+    display: flex; align-items: flex-end; gap: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 18px; padding: 8px 8px 8px 16px;
+    transition: border-color 0.2s;
+  }
+  .input-row:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+
+  .input-tools { display: flex; gap: 2px; }
+
+  #msgInput {
+    flex: 1; background: none; border: none; outline: none;
+    color: var(--text); font-family: inherit; font-size: 14px;
+    resize: none; max-height: 120px; line-height: 1.5;
+    padding: 4px 0;
+  }
+  #msgInput::placeholder { color: var(--text-muted); }
+
+  .send-btn {
+    width: 38px; height: 38px; border-radius: 12px;
+    background: linear-gradient(135deg, #7c5cfc, #a78bfa);
+    border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; transition: all 0.2s; flex-shrink: 0;
+  }
+  .send-btn:hover { transform: scale(1.05); box-shadow: 0 4px 20px var(--accent-glow); }
+  .send-btn:active { transform: scale(0.97); }
+
+  /* ── EMOJI PANEL ── */
+  .emoji-panel {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 16px; padding: 12px;
+    margin-bottom: 10px; display: none;
+    flex-wrap: wrap; gap: 6px;
+    max-width: 320px;
+  }
+  .emoji-panel.show { display: flex; }
+  .emoji-btn {
+    background: none; border: none; font-size: 20px;
+    cursor: pointer; padding: 4px; border-radius: 8px;
+    transition: background 0.1s;
+  }
+  .emoji-btn:hover { background: var(--border); }
+
+  /* Scrollbar global */
+  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <div class="brand">⚡ Zephyr</div>
+    <div class="search-bar">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="text" placeholder="Search conversations…" id="searchInput">
+    </div>
+  </div>
+
+  <div class="section-label">Recent</div>
+
+  <div class="contact-list" id="contactList">
+    <!-- Populated by JS -->
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="my-avatar">Y</div>
+    <div>
+      <div class="my-name">You</div>
+      <div class="my-status">● Active now</div>
+    </div>
+    <button class="icon-btn" title="Settings">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 1.4 1.4M12 2v2m0 16v2M2 12H4m16 0h2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+    </button>
+  </div>
+</aside>
+
+<!-- MAIN CHAT -->
+<main class="chat-area">
+  <div class="chat-header">
+    <div class="avatar" id="headerAvatar" style="background: linear-gradient(135deg,#fc5c7d,#fcb45c)">S</div>
+    <div class="chat-header-info">
+      <div class="chat-header-name" id="headerName">Sarah Kim</div>
+      <div class="chat-header-status"><span></span> Online</div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 1.18h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.91a16 16 0 0 0 6.18 6.18l1.9-1.9a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+      </button>
+      <button class="icon-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+      </button>
+      <button class="icon-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="messages" id="messages">
+    <!-- Populated by JS -->
+  </div>
+
+  <div class="input-area">
+    <div class="emoji-panel" id="emojiPanel">
+      😀 😂 😍 🥰 😎 🤔 😢 😡 🎉 🔥 💯 ❤️ 👍 👋 🙏 ✨ 💡 🚀 🎵 🌟
+      😊 😅 🤗 😏 😮 😴 🤩 😇 🥳 🤯
+    </div>
+    <div class="input-row">
+      <div class="input-tools">
+        <button class="icon-btn" id="emojiToggle" title="Emoji">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>
+        </button>
+        <button class="icon-btn" title="Attach file">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        </button>
+      </div>
+      <textarea id="msgInput" rows="1" placeholder="Send a message…"></textarea>
+      <button class="send-btn" id="sendBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </button>
+    </div>
+  </div>
+</main>
+
+<script>
+const CONTACTS = [
+  { id:1, name:'Sarah Kim',    avatar:'S', color:'linear-gradient(135deg,#fc5c7d,#fcb45c)', status:'online',  preview:'See you at 6! 🎉',     time:'2m',  unread:3 },
+  { id:2, name:'Alex Rivera',  avatar:'A', color:'linear-gradient(135deg,#5cf0fc,#5c7dfc)', status:'online',  preview:'Thanks for the file!',  time:'14m', unread:0 },
+  { id:3, name:'Jordan Lee',   avatar:'J', color:'linear-gradient(135deg,#22d3a5,#22a5d3)', status:'away',   preview:'Sounds good 👍',         time:'1h',  unread:1 },
+  { id:4, name:'Dev Team 🔧',  avatar:'D', color:'linear-gradient(135deg,#7c5cfc,#fc5c7d)', status:'online',  preview:'PR merged! 🚀',          time:'2h',  unread:0 },
+  { id:5, name:'Maria Santos', avatar:'M', color:'linear-gradient(135deg,#facc15,#f97316)', status:'offline', preview:'Talk tomorrow?',         time:'3h',  unread:0 },
+];
+
+const CONVERSATIONS = {
+  1: [
+    { me:false, text:"Hey! Are we still on for tonight?", time:"5:48 PM" },
+    { me:true,  text:"Absolutely! I'm so excited 🎉", time:"5:49 PM" },
+    { me:false, text:"Amazing 🥰 I was thinking we could grab dinner first then head to the venue", time:"5:51 PM" },
+    { me:true,  text:"That sounds perfect. What time should I come over?", time:"5:52 PM" },
+    { me:false, text:"See you at 6! 🎉", time:"5:53 PM" },
+  ],
+  2: [
+    { me:true,  text:"Hey Alex, sent over the project files", time:"3:10 PM" },
+    { me:false, text:"Got them! These look great btw", time:"3:12 PM" },
+    { me:false, text:"Thanks for the file!", time:"3:15 PM" },
+  ],
+  3: [
+    { me:false, text:"Can we push the meeting to tomorrow?", time:"11:00 AM" },
+    { me:true,  text:"Sure, what time works for you?", time:"11:05 AM" },
+    { me:false, text:"Sounds good 👍", time:"11:06 AM" },
+  ],
+  4: [
+    { me:false, text:"Just pushed the latest changes", time:"9:00 AM" },
+    { me:true,  text:"On it — reviewing now", time:"9:05 AM" },
+    { me:false, text:"PR merged! 🚀", time:"9:30 AM" },
+  ],
+  5: [
+    { me:true,  text:"Hey Maria, do you have time for a quick call?", time:"8:00 AM" },
+    { me:false, text:"Talk tomorrow?", time:"8:15 AM" },
+  ],
+};
+
+let currentContact = 1;
+
+function renderContacts(filter = '') {
+  const list = document.getElementById('contactList');
+  list.innerHTML = '';
+  CONTACTS.filter(c => c.name.toLowerCase().includes(filter.toLowerCase())).forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'contact' + (c.id === currentContact ? ' active' : '');
+    el.innerHTML = `
+      <div class="avatar" style="background:${c.color}">
+        ${c.avatar}
+        <div class="avatar-status ${c.status === 'online' ? '' : c.status}"></div>
+      </div>
+      <div class="contact-info">
+        <div class="contact-name">${c.name}</div>
+        <div class="contact-preview">${c.preview}</div>
+      </div>
+      <div class="contact-meta">
+        <div class="contact-time">${c.time}</div>
+        ${c.unread ? `<div class="unread-badge">${c.unread}</div>` : ''}
+      </div>`;
+    el.onclick = () => switchContact(c.id);
+    list.appendChild(el);
+  });
+}
+
+function switchContact(id) {
+  currentContact = id;
+  const c = CONTACTS.find(x => x.id === id);
+  c.unread = 0;
+  document.getElementById('headerName').textContent = c.name;
+  document.getElementById('headerAvatar').textContent = c.avatar;
+  document.getElementById('headerAvatar').style.background = c.color;
+  renderContacts(document.getElementById('searchInput').value);
+  renderMessages();
+}
+
+function renderMessages() {
+  const msgs = CONVERSATIONS[currentContact] || [];
+  const container = document.getElementById('messages');
+  container.innerHTML = `<div class="date-divider"><span>Today</span></div>`;
+  msgs.forEach(m => {
+    const row = document.createElement('div');
+    row.className = 'msg-row ' + (m.me ? 'me' : 'them');
+    if (!m.me) {
+      const c = CONTACTS.find(x => x.id === currentContact);
+      row.innerHTML = `
+        <div class="msg-avatar" style="background:${c.color}">${c.avatar}</div>
+        <div><div class="bubble">${m.text}</div><div class="bubble-time">${m.time}</div></div>`;
+    } else {
+      row.innerHTML = `
+        <div><div class="bubble">${m.text}</div><div class="bubble-time">${m.time}</div></div>`;
+    }
+    container.appendChild(row);
+  });
+  container.scrollTop = container.scrollHeight;
+}
+
+function sendMessage() {
+  const input = document.getElementById('msgInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  const now = new Date();
+  const time = now.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+
+  if (!CONVERSATIONS[currentContact]) CONVERSATIONS[currentContact] = [];
+  CONVERSATIONS[currentContact].push({ me: true, text, time });
+
+  const c = CONTACTS.find(x => x.id === currentContact);
+  c.preview = text; c.time = 'now';
+
+  input.value = '';
+  input.style.height = 'auto';
+  renderContacts(document.getElementById('searchInput').value);
+  renderMessages();
+
+  // Simulate reply
+  setTimeout(() => {
+    showTyping();
+    setTimeout(() => {
+      const replies = [
+        "That's awesome! 😄",
+        "Totally agree with that!",
+        "Let me think about it 🤔",
+        "Sounds great! 🙌",
+        "Haha yeah exactly 😂",
+        "I'll get back to you on that!",
+        "Love it! ✨",
+        "For sure, let's do it 🚀",
+      ];
+      const reply = replies[Math.floor(Math.random() * replies.length)];
+      CONVERSATIONS[currentContact].push({ me:false, text:reply, time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) });
+      c.preview = reply; c.time = 'now';
+      renderContacts(document.getElementById('searchInput').value);
+      renderMessages();
+    }, 1400);
+  }, 500);
+}
+
+function showTyping() {
+  const container = document.getElementById('messages');
+  const el = document.createElement('div');
+  el.id = 'typingRow';
+  el.className = 'msg-row them typing-indicator';
+  const c = CONTACTS.find(x => x.id === currentContact);
+  el.innerHTML = `
+    <div class="msg-avatar" style="background:${c.color}">${c.avatar}</div>
+    <div class="typing-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>`;
+  container.appendChild(el);
+  container.scrollTop = container.scrollHeight;
+  setTimeout(() => el.remove(), 1400);
+}
+
+// Emoji panel
+const emojis = '😀 😂 😍 🥰 😎 🤔 😢 😡 🎉 🔥 💯 ❤️ 👍 👋 🙏 ✨ 💡 🚀 🎵 🌟 😊 😅 🤗 😏 😮 😴 🤩 😇 🥳 🤯'.split(' ');
+const emojiPanel = document.getElementById('emojiPanel');
+emojiPanel.innerHTML = emojis.map(e => `<button class="emoji-btn" onclick="insertEmoji('${e}')">${e}</button>`).join('');
+
+document.getElementById('emojiToggle').onclick = () => emojiPanel.classList.toggle('show');
+function insertEmoji(e) {
+  const input = document.getElementById('msgInput');
+  input.value += e;
+  input.focus();
+}
+
+// Send
+document.getElementById('sendBtn').onclick = sendMessage;
+document.getElementById('msgInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+document.getElementById('msgInput').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+});
+
+document.getElementById('searchInput').oninput = e => renderContacts(e.target.value);
+document.addEventListener('click', e => {
+  if (!e.target.closest('#emojiToggle') && !e.target.closest('#emojiPanel'))
+    emojiPanel.classList.remove('show');
+});
+
+// Init
+renderContacts();
+renderMessages();
+</script>
+</body>
+</html>
